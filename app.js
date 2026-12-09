@@ -1,5 +1,5 @@
 const SUPABASE_URL = ["https://", "wvuthkbrjvrgoaxpurwe", ".supabase.co"].join("");
-const SUPABASE_KEY = "sb_publishable_d8rL58S8bGdfcRH8nEcteQ_q3flo5qr";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind2dXRoa2JyanZyZ29heHB1cndlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3OTkyNjcsImV4cCI6MjExMjM3NTI2N30.y8qOzK9NZ3ZNsEU8XWjv-d18iD9B740Q7KDJs1x_6Rk";
 const ADMIN_PASS = "homare45onocho";
 
 const noticeEl = document.getElementById("setupNotice");
