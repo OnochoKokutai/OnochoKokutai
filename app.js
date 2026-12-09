@@ -1,42 +1,23 @@
 const SUPABASE_URL = ["https://", "wvuthkbrjvrgoaxpurwe", ".supabase.co"].join("");
-const SUPABASE_KEY = "sb_publishable_dBrL58S8bGdfeRH8nEcteQ_q3flo5qr";
+const SUPABASE_KEY = "sb_publishable_d8rL58S8bGdfcRH8nEcteQ_q3flo5qr";
 const ADMIN_PASS = "homare45onocho";
 
-let supabase = null;
 const noticeEl = document.getElementById("setupNotice");
-
-try {
-  if (!SUPABASE_KEY || SUPABASE_KEY.includes("ここに")) {
-    noticeEl.textContent = "エラー：app.js の2行目に SUPABASE_KEY が入っていません。";
-    noticeEl.style.display = "block";
-  } else if (!window.supabase) {
-    noticeEl.textContent = "エラー：Supabaseのプログラム本体が読み込めていません。";
-    noticeEl.style.display = "block";
-  } else {
-    supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-  }
-} catch (e) {
-  noticeEl.textContent = "接続エラー：" + e.message;
+if (!SUPABASE_KEY || SUPABASE_KEY.includes("ここに")) {
+  noticeEl.textContent = "エラー：app.js の2行目に SUPABASE_KEY を貼り付けてください。";
   noticeEl.style.display = "block";
 }
 
 let currentTab = "blog";
 let isAdmin = false;
+let cacheData = { posts: [], comments: [], about: "【小野町航空隊について】\n空を愛するメンバーが集まって結成されたチームです。", hero_url: "" };
 
-let localData = JSON.parse(localStorage.getItem("onocho_data")) || {
-  posts: [
-    {
-      id: 1, type: "blog", title: "小野町航空隊の公式サイトを開設しました！", event_info: "",
-      body: "チームの活動記録や機体の紹介、大会参加のお知らせを発信していく公式ブログです！下のコメント欄から応援メッセージもお待ちしています。",
-      media_url: "", media_type: "", created_at: "2026-12-09"
-    }
-  ],
-  about: "【小野町航空隊について】\n空を愛するメンバーが集まって結成されたチームです。",
-  hero_url: "",
-  comments: []
+const headers = {
+  "apikey": SUPABASE_KEY,
+  "Authorization": "Bearer " + SUPABASE_KEY,
+  "Content-Type": "application/json",
+  "Prefer": "return=representation"
 };
-
-function saveLocal() { localStorage.setItem("onocho_data", JSON.stringify(localData)); }
 
 function toggleAdmin() {
   if (!isAdmin) {
@@ -64,7 +45,7 @@ function updateFormFields() {
   document.getElementById("titleLabel").textContent = type === "aircraft" ? "機体名" : "タイトル";
   document.getElementById("bodyLabel").textContent = type === "aircraft" ? "機体の説明・スペック" : "本文";
   document.getElementById("mediaLabel").textContent = type === "hero" ? "スタート画面に載せる画像を選択（JPG/PNGなど）" : "画像または動画ファイルをアップロード（任意・MP4/JPG/PNGなど）";
-  document.getElementById("inputBody").value = type === "about" ? localData.about : "";
+  document.getElementById("inputBody").value = type === "about" ? cacheData.about : "";
 }
 
 function switchTab(tab) {
@@ -76,47 +57,40 @@ function switchTab(tab) {
 async function renderTab() {
   const area = document.getElementById("contentArea");
   area.innerHTML = `<p style="color:var(--muted);">読み込み中...</p>`;
-  let posts = localData.posts, comments = localData.comments, aboutText = localData.about, heroUrl = localData.hero_url;
-
-  if (supabase) {
-    try {
-      const { data: pData, error: pErr } = await supabase.from("posts").select("*").order("id", { ascending: false });
-      if (pErr) {
-        noticeEl.textContent = "データベース通信エラー：" + pErr.message;
-        noticeEl.style.display = "block";
-      }
-      const { data: cData } = await supabase.from("comments").select("*").order("id", { ascending: true });
-      const { data: sData } = await supabase.from("settings").select("*");
-      if (pData) posts = pData;
-      if (cData) comments = cData;
-      if (sData) {
-        const aRow = sData.find(r => r.key === "about");
-        const hRow = sData.find(r => r.key === "hero_url");
-        if (aRow) aboutText = aRow.value;
-        if (hRow) heroUrl = hRow.value;
-      }
-    } catch (e) {
-      noticeEl.textContent = "通信例外エラー：" + e.message;
-      noticeEl.style.display = "block";
-    }
+  try {
+    const [pRes, cRes, sRes] = await Promise.all([
+      fetch(`${SUPABASE_URL}/rest/v1/posts?select=*&order=id.desc`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/comments?select=*&order=id.asc`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/settings?select=*`, { headers })
+    ]);
+    if (!pRes.ok) throw new Error("データ取得失敗 (" + pRes.status + ")");
+    cacheData.posts = await pRes.json();
+    cacheData.comments = await cRes.json();
+    const sData = await sRes.json();
+    const aRow = sData.find(r => r.key === "about");
+    const hRow = sData.find(r => r.key === "hero_url");
+    if (aRow) cacheData.about = aRow.value;
+    if (hRow) cacheData.hero_url = hRow.value;
+    noticeEl.style.display = "none";
+  } catch (e) {
+    noticeEl.textContent = "通信エラー：" + e.message;
+    noticeEl.style.display = "block";
   }
 
   const heroArea = document.getElementById("heroArea");
-  if (heroUrl) {
-    heroArea.innerHTML = `<img src="${heroUrl}" alt="OnochoKokutai メイン画像" class="hero-img">`;
-  } else {
-    heroArea.innerHTML = `<div class="hero-placeholder"><h1>OnochoKokutai</h1><p>小野町航空隊 公式ブログ＆機体紹介サイト</p></div>`;
-  }
+  heroArea.innerHTML = cacheData.hero_url
+    ? `<img src="${cacheData.hero_url}" alt="OnochoKokutai メイン画像" class="hero-img">`
+    : `<div class="hero-placeholder"><h1>OnochoKokutai</h1><p>小野町航空隊 公式ブログ＆機体紹介サイト</p></div>`;
 
   if (currentTab === "about") {
-    area.innerHTML = `<h2 class="section-title">小野町航空隊について</h2><div class="card"><div style="white-space:pre-wrap; font-size:1.02rem;">${escapeHtml(aboutText)}</div></div>${renderCommentSection(0, comments)}`;
+    area.innerHTML = `<h2 class="section-title">小野町航空隊について</h2><div class="card"><div style="white-space:pre-wrap; font-size:1.02rem;">${escapeHtml(cacheData.about)}</div></div>${renderCommentSection(0, cacheData.comments)}`;
     return;
   }
 
   const titles = { blog: "活動ブログ", notice: "大会参加のお知らせ", aircraft: "機体紹介" };
-  const filtered = posts.filter(p => p.type === currentTab);
+  const filtered = cacheData.posts.filter(p => p.type === currentTab);
   if (filtered.length === 0) {
-    area.innerHTML = `<h2 class="section-title">${titles[currentTab]}</h2><div class="card">まだ投稿がありません。隊員メニューから最初の記事を投稿してみよう！</div>`;
+    area.innerHTML = `<h2 class="section-title">${titles[currentTab]}</h2><div class="card">まだ投稿がありません。右上の「隊員メニュー」から最初の記事を投稿してみよう！</div>`;
     return;
   }
 
@@ -124,7 +98,7 @@ async function renderTab() {
   filtered.forEach(item => {
     const mediaHtml = !item.media_url ? "" : (item.media_type && item.media_type.startsWith("video") ? `<video src="${item.media_url}" controls class="aircraft-media"></video>` : `<img src="${item.media_url}" alt="画像" class="aircraft-media">`);
     const badge = item.type === "notice" ? `<span class="notice-badge">大会情報</span>` : item.type === "blog" ? `<span class="blog-badge">ブログ</span>` : "";
-    html += `<div class="card"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><div style="font-size:0.82rem; color:var(--muted);">${badge}${item.created_at} ${item.event_info ? "｜" + escapeHtml(item.event_info) : ""}</div>${isAdmin ? `<button class="btn-danger" onclick="deletePost(${item.id})">削除</button>` : ""}</div><h3 style="font-size:1.25rem; color:var(--primary-dark); margin-bottom:8px;">${escapeHtml(item.title)}</h3>${mediaHtml}<div style="white-space:pre-wrap; margin-top:10px;">${escapeHtml(item.body)}</div>${renderCommentSection(item.id, comments)}</div>`;
+    html += `<div class="card"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><div style="font-size:0.82rem; color:var(--muted);">${badge}${item.created_at} ${item.event_info ? "｜" + escapeHtml(item.event_info) : ""}</div>${isAdmin ? `<button class="btn-danger" onclick="deletePost(${item.id})">削除</button>` : ""}</div><h3 style="font-size:1.25rem; color:var(--primary-dark); margin-bottom:8px;">${escapeHtml(item.title)}</h3>${mediaHtml}<div style="white-space:pre-wrap; margin-top:10px;">${escapeHtml(item.body)}</div>${renderCommentSection(item.id, cacheData.comments)}</div>`;
   });
   area.innerHTML = html + (currentTab === "aircraft" ? `</div>` : "");
 }
@@ -142,28 +116,28 @@ async function submitContent() {
   btn.disabled = true; btn.textContent = "アップロード中...";
   try {
     if (type === "about") {
-      if (supabase) await supabase.from("settings").upsert({ key: "about", value: body }); else { localData.about = body; saveLocal(); }
+      await fetch(`${SUPABASE_URL}/rest/v1/settings`, { method: "POST", headers: { ...headers, "Prefer": "resolution=merge-duplicates" }, body: JSON.stringify({ key: "about", value: body }) });
       alert("「チームについて」を更新しました！"); switchTab("about"); return;
     }
     let mediaUrl = "", mediaType = "", file = fileInput.files[0];
     if (file) {
       mediaType = file.type;
-      if (supabase) {
-        const fileName = `${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, "")}`;
-        const { error: upErr } = await supabase.storage.from("media").upload(fileName, file);
-        if (upErr) throw upErr;
-        mediaUrl = supabase.storage.from("media").getPublicUrl(fileName).data.publicUrl;
-      } else {
-        mediaUrl = await new Promise(r => { const reader = new FileReader(); reader.onload = e => r(e.target.result); reader.readAsDataURL(file); });
-      }
+      const fileName = `${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, "")}`;
+      const upRes = await fetch(`${SUPABASE_URL}/storage/v1/object/media/${fileName}`, {
+        method: "POST",
+        headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": file.type || "application/octet-stream" },
+        body: file
+      });
+      if (!upRes.ok) throw new Error("ファイルアップロード失敗 (" + upRes.status + ")");
+      mediaUrl = `${SUPABASE_URL}/storage/v1/object/public/media/${fileName}`;
     }
     if (type === "hero") {
-      if (supabase) await supabase.from("settings").upsert({ key: "hero_url", value: mediaUrl }); else { localData.hero_url = mediaUrl; saveLocal(); }
+      await fetch(`${SUPABASE_URL}/rest/v1/settings`, { method: "POST", headers: { ...headers, "Prefer": "resolution=merge-duplicates" }, body: JSON.stringify({ key: "hero_url", value: mediaUrl }) });
       fileInput.value = ""; alert("スタート画面のメイン画像を更新しました！"); renderTab(); return;
     }
     const today = new Date().toISOString().slice(0, 10);
-    if (supabase) await supabase.from("posts").insert([{ type, title, event_info: eventInfo, body, media_url: mediaUrl, media_type: mediaType, created_at: today }]);
-    else { localData.posts.unshift({ id: Date.now(), type, title, event_info: eventInfo, body, media_url: mediaUrl, media_type: mediaType, created_at: today }); saveLocal(); }
+    const insRes = await fetch(`${SUPABASE_URL}/rest/v1/posts`, { method: "POST", headers, body: JSON.stringify({ type, title, event_info: eventInfo, body, media_url: mediaUrl, media_type: mediaType, created_at: today }) });
+    if (!insRes.ok) throw new Error("投稿保存失敗 (" + insRes.status + ")");
     document.getElementById("inputTitle").value = ""; document.getElementById("inputEventInfo").value = ""; document.getElementById("inputBody").value = ""; fileInput.value = "";
     alert("公開しました！"); switchTab(type);
   } catch (err) { alert("エラーが発生しました: " + err.message); }
@@ -174,20 +148,19 @@ async function addComment(targetId) {
   const author = document.getElementById(`c-author-${targetId}`).value.trim() || "匿名隊員", text = document.getElementById(`c-text-${targetId}`).value.trim();
   if (!text) { alert("コメントを入力してください"); return; }
   const now = new Date().toLocaleString("ja-JP", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
-  if (supabase) await supabase.from("comments").insert([{ target_id: targetId, author, text, created_at: now }]);
-  else { localData.comments.push({ id: Date.now(), target_id: targetId, author, text, created_at: now }); saveLocal(); }
+  await fetch(`${SUPABASE_URL}/rest/v1/comments`, { method: "POST", headers, body: JSON.stringify({ target_id: targetId, author, text, created_at: now }) });
   renderTab();
 }
 
 async function deletePost(id) {
   if (!confirm("この記事を削除しますか？")) return;
-  if (supabase) await supabase.from("posts").delete().eq("id", id); else { localData.posts = localData.posts.filter(p => p.id !== id); saveLocal(); }
+  await fetch(`${SUPABASE_URL}/rest/v1/posts?id=eq.${id}`, { method: "DELETE", headers });
   renderTab();
 }
 
 async function deleteComment(id) {
   if (!confirm("このコメントを削除しますか？")) return;
-  if (supabase) await supabase.from("comments").delete().eq("id", id); else { localData.comments = localData.comments.filter(c => c.id !== id); saveLocal(); }
+  await fetch(`${SUPABASE_URL}/rest/v1/comments?id=eq.${id}`, { method: "DELETE", headers });
   renderTab();
 }
 
