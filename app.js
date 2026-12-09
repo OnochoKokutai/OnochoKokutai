@@ -1,4 +1,4 @@
-const SUPABASE_URL = "https://" + "wvuthkbrjvrgoaxpurwe" + ".supabase.co";
+const SUPABASE_URL =[ "https://" + "wvuthkbrjvrgoaxpurwe" + ".supabase.co"].join("");
 const SUPABASE_KEY = "sb_publishable_dBrL58S8bGdfeRH8nEcteQ_q3flo5qr";
 const ADMIN_PASS = "homare45onocho";
 
