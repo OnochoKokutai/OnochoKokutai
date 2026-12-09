@@ -3,166 +3,302 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>OnochoKokutai - 公式ブログ＆機体紹介</title>
-  <script src="https://unpkg.com"></script>
+  <title>OnochoKokutai - 小野町航空隊 公式ブログ＆機体紹介</title>
+  <link rel="preconnect" href="https://googleapis.com">
+  <link rel="preconnect" href="https://gstatic.com" crossorigin>
+  <link href="https://googleapis.com" rel="stylesheet">
   <style>
     :root {
-      --primary: #4caf82;
-      --primary-dark: #388e68;
-      --primary-light: #e8f7f0;
-      --mint-bg: #f3fbf7;
+      --navy: #0f2d4a;
+      --navy-dark: #091d32;
+      --navy-light: #1a436b;
+      --mint: #2ec486;
+      --mint-bright: #5eead4;
+      --mint-soft: #e6f7f0;
+      --bg-base: #eef4f7;
       --card: #ffffff;
-      --text: #2c3e35;
-      --muted: #5f756a;
-      --border: #cde8da;
+      --text: #162433;
+      --muted: #52657a;
+      --border: #c5d5e4;
       --accent: #f59e0b;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
-      background-color: var(--mint-bg);
+      background-color: var(--bg-base);
+      background-image:
+        linear-gradient(rgba(15, 45, 74, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(15, 45, 74, 0.05) 1px, transparent 1px);
+      background-size: 24px 24px;
       color: var(--text);
       line-height: 1.7;
     }
     header {
       background: var(--card);
-      border-bottom: 2px solid var(--border);
+      border-bottom: 3px solid var(--navy);
       position: sticky;
       top: 0;
       z-index: 100;
+      box-shadow: 0 4px 16px rgba(15, 45, 74, 0.1);
     }
     .header-top {
-      max-width: 1040px;
+      max-width: 1060px;
       margin: 0 auto;
-      padding: 14px 20px;
+      padding: 10px 20px;
       display: flex;
       justify-content: space-between;
       align-items: center;
     }
-    .site-logo {
-      font-size: 1.45rem;
-      font-weight: bold;
-      color: var(--primary-dark);
+    .brand-wrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
       cursor: pointer;
     }
-    .nav-bar { background: var(--primary-light); border-top: 1px solid var(--border); }
-    .nav-inner { max-width: 1040px; margin: 0 auto; display: flex; overflow-x: auto; padding: 0 12px; }
-    .nav-item {
-      padding: 12px 18px;
+    .brand-logo {
+      height: 54px;
+      display: block;
+      mix-blend-mode: multiply;
+    }
+    .brand-sub {
+      display: flex;
+      flex-direction: column;
+    }
+    .brand-en {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: var(--navy);
+    }
+    .brand-jp {
+      font-size: 0.78rem;
       font-weight: bold;
-      font-size: 0.92rem;
+      color: var(--muted);
+    }
+    .nav-bar {
+      background: var(--navy);
+    }
+    .nav-inner {
+      max-width: 1060px;
+      margin: 0 auto;
+      display: flex;
+      overflow-x: auto;
+      padding: 0 12px;
+    }
+    .nav-item {
+      padding: 11px 20px;
+      font-weight: bold;
+      font-size: 0.9rem;
+      color: #d6e4f0;
       cursor: pointer;
       white-space: nowrap;
       border-bottom: 3px solid transparent;
+      transition: 0.2s;
     }
-    .nav-item:hover, .nav-item.active {
-      color: var(--primary-dark);
-      border-bottom-color: var(--primary);
-      background: rgba(255,255,255,0.6);
+    .nav-item:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .nav-item.active {
+      color: var(--mint-bright);
+      border-bottom-color: var(--mint);
+      background: var(--navy-dark);
     }
     .admin-btn {
-      background: var(--primary-light);
-      color: var(--primary-dark);
-      border: 1px solid var(--primary);
-      padding: 6px 14px;
-      border-radius: 20px;
+      background: var(--navy);
+      color: #ffffff;
+      border: 1px solid var(--navy);
+      padding: 7px 16px;
+      border-radius: 4px;
       font-size: 0.82rem;
       font-weight: bold;
       cursor: pointer;
+      letter-spacing: 0.04em;
+      transition: 0.2s;
     }
+    .admin-btn:hover { background: var(--navy-light); }
     .admin-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .container { max-width: 1040px; margin: 24px auto; padding: 0 20px; }
+    .container { max-width: 1060px; margin: 24px auto; padding: 0 20px; }
 
     .hero-box {
       width: 100%;
-      margin-bottom: 26px;
-      border-radius: 16px;
+      margin-bottom: 28px;
+      border-radius: 6px;
       overflow: hidden;
-      border: 1px solid var(--border);
-      background: linear-gradient(135deg, #dff5ea 0%, #bce8d2 100%);
-      box-shadow: 0 4px 14px rgba(76, 175, 130, 0.08);
+      border: 2px solid var(--navy);
+      background: linear-gradient(135deg, var(--navy-dark) 0%, var(--navy) 65%, #174b68 100%);
+      box-shadow: 0 8px 24px rgba(15, 45, 74, 0.16);
+      position: relative;
     }
-    .hero-img { width: 100%; max-height: 380px; object-fit: cover; display: block; }
-    .hero-placeholder { padding: 48px 24px; text-align: center; color: var(--primary-dark); }
-    .hero-placeholder h1 { font-size: 1.8rem; margin-bottom: 6px; }
-    .hero-placeholder p { font-size: 0.95rem; color: var(--muted); }
+    .hero-img { width: 100%; max-height: 390px; object-fit: cover; display: block; }
+    .hero-placeholder {
+      padding: 46px 24px;
+      text-align: center;
+      color: #ffffff;
+      background-image:
+        linear-gradient(rgba(94, 234, 212, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(94, 234, 212, 0.08) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    .hero-tag {
+      font-family: 'Orbitron', sans-serif;
+      display: inline-block;
+      font-size: 0.72rem;
+      letter-spacing: 0.18em;
+      color: var(--mint-bright);
+      border: 1px solid var(--mint);
+      padding: 3px 12px;
+      border-radius: 3px;
+      margin-bottom: 10px;
+    }
+    .hero-placeholder h1 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 2rem;
+      letter-spacing: 0.08em;
+      margin-bottom: 6px;
+      color: #ffffff;
+    }
+    .hero-placeholder p { font-size: 0.92rem; color: #cbd5e1; }
 
+    .section-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      border-bottom: 2px solid var(--navy);
+      padding-bottom: 8px;
+      margin-bottom: 20px;
+    }
     .section-title {
       font-size: 1.35rem;
       font-weight: bold;
-      color: var(--primary-dark);
-      border-left: 5px solid var(--primary);
+      color: var(--navy);
+      border-left: 6px solid var(--mint);
       padding-left: 12px;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-left: 4px solid var(--navy);
+      border-radius: 6px;
       padding: 22px;
       margin-bottom: 20px;
-      box-shadow: 0 3px 10px rgba(76, 175, 130, 0.06);
+      box-shadow: 0 4px 12px rgba(15, 45, 74, 0.06);
     }
     .notice-badge {
       display: inline-block;
       background: #fef3c7;
-      color: #b45309;
-      font-size: 0.78rem;
+      color: #92400e;
+      border: 1px solid #f59e0b;
+      font-size: 0.75rem;
       font-weight: bold;
-      padding: 2px 10px;
-      border-radius: 12px;
+      padding: 1px 9px;
+      border-radius: 3px;
       margin-right: 8px;
     }
     .blog-badge {
       display: inline-block;
-      background: var(--primary-light);
-      color: var(--primary-dark);
-      font-size: 0.78rem;
+      background: var(--mint-soft);
+      color: var(--navy);
+      border: 1px solid var(--mint);
+      font-size: 0.75rem;
       font-weight: bold;
-      padding: 2px 10px;
-      border-radius: 12px;
+      padding: 1px 9px;
+      border-radius: 3px;
       margin-right: 8px;
     }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
-    .aircraft-media { width: 100%; border-radius: 10px; margin: 12px 0; max-height: 360px; object-fit: cover; background: #000; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 20px; }
+    .aircraft-media {
+      width: 100%;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      margin: 12px 0;
+      max-height: 360px;
+      object-fit: cover;
+      background: #091d32;
+    }
     .btn {
-      background: var(--primary);
-      color: #fff;
+      background: var(--navy);
+      color: #ffffff;
       border: none;
       padding: 10px 18px;
-      border-radius: 8px;
+      border-radius: 4px;
       font-weight: bold;
       cursor: pointer;
       font-size: 0.9rem;
+      transition: 0.2s;
     }
-    .btn:hover { background: var(--primary-dark); }
-    .btn-danger { background: #ef4444; color: #fff; border: none; padding: 5px 10px; border-radius: 6px; font-size: 0.78rem; cursor: pointer; }
+    .btn:hover { background: var(--navy-light); }
+    .btn-danger {
+      background: #dc2626;
+      color: #fff;
+      border: none;
+      padding: 5px 10px;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
     .form-group { margin-bottom: 14px; }
-    .form-group label { display: block; font-size: 0.85rem; font-weight: bold; margin-bottom: 4px; }
+    .form-group label { display: block; font-size: 0.85rem; font-weight: bold; color: var(--navy); margin-bottom: 4px; }
     .form-group input, .form-group textarea, .form-group select {
       width: 100%;
       padding: 10px;
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: 4px;
       font-family: inherit;
       font-size: 0.95rem;
+      background: #f8fafc;
+    }
+    .form-group input:focus, .form-group textarea:focus, .form-group select:focus {
+      outline: none;
+      border-color: var(--navy);
+      background: #ffffff;
     }
     .form-group textarea { min-height: 110px; resize: vertical; }
-    .comment-box { background: var(--mint-bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-top: 12px; }
+    .comment-box {
+      background: #f4f8fb;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 14px;
+      margin-top: 14px;
+    }
     .comment-item { border-bottom: 1px dashed var(--border); padding: 10px 0; }
     .comment-item:last-child { border-bottom: none; }
-    .comment-author { font-weight: bold; font-size: 0.88rem; color: var(--primary-dark); }
+    .comment-author { font-weight: bold; font-size: 0.88rem; color: var(--navy); }
     .comment-date { font-size: 0.75rem; color: var(--muted); margin-left: 8px; }
     .comment-text { font-size: 0.92rem; margin-top: 4px; white-space: pre-wrap; }
-    .admin-panel { background: #f0fdf4; border: 2px solid var(--primary); border-radius: 14px; padding: 20px; margin-bottom: 24px; }
-    .status-bar { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; padding: 10px 14px; border-radius: 8px; font-size: 0.85rem; margin-bottom: 16px; }
+    .admin-panel {
+      background: #ffffff;
+      border: 2px solid var(--navy);
+      border-top: 6px solid var(--mint);
+      border-radius: 6px;
+      padding: 20px;
+      margin-bottom: 24px;
+      box-shadow: 0 6px 18px rgba(15, 45, 74, 0.12);
+    }
+    .status-bar {
+      background: #fffbeb;
+      border: 1px solid #f59e0b;
+      color: #92400e;
+      padding: 10px 14px;
+      border-radius: 4px;
+      font-size: 0.85rem;
+      margin-bottom: 16px;
+    }
   </style>
 </head>
 <body>
 
 <header>
   <div class="header-top">
-    <div class="site-logo" onclick="switchTab('blog')">OnochoKokutai</div>
+    <div class="brand-wrap" onclick="switchTab('blog')">
+      <img src="logo.png" alt="OnochoKokutai" class="brand-logo">
+      <div class="brand-sub">
+        <span class="brand-en">ONOCHO KOKUTAI</span>
+        <span class="brand-jp">小野町航空隊 公式活動記録</span>
+      </div>
+    </div>
     <button id="adminBtn" class="admin-btn" onclick="toggleAdmin()">隊員メニュー</button>
   </div>
   <nav class="nav-bar">
@@ -177,13 +313,13 @@
 
 <div class="container">
   <div id="setupNotice" class="status-bar" style="display:none;">
-    現在はテスト表示モードです（このPC内のみ保存）。ネット公開・動画アップロードを使うには、app.js 内の SUPABASE_URL と SUPABASE_KEY を設定してください。
+    現在はテスト表示モードです。
   </div>
 
   <div id="heroArea" class="hero-box"></div>
 
   <div id="adminPanel" class="admin-panel" style="display:none;">
-    <h3 style="color:var(--primary-dark); margin-bottom:14px;">隊員用 投稿・編集フォーム</h3>
+    <h3 style="color:var(--navy); margin-bottom:14px;">隊員用 投稿・編集フォーム</h3>
     <div class="form-group">
       <label>投稿の種類</label>
       <select id="postType" onchange="updateFormFields()">
@@ -194,6 +330,8 @@
         <option value="hero">スタート画面のメイン画像を変更</option>
       </select>
     </div>
+    <div class="form-group" id="titleGroup">
+      <label id="titleLabel">タイトル / 機体名</label>
     <div class="form-group" id="titleGroup">
       <label id="titleLabel">タイトル / 機体名</label>
       <input type="text" id="inputTitle" placeholder="タイトルを入力してください">
