@@ -1,17 +1,23 @@
-const SUPABASE_URL =[ "https://" + "wvuthkbrjvrgoaxpurwe" + ".supabase.co"].join("");
+const SUPABASE_URL = ["https://", "wvuthkbrjvrgoaxpurwe", ".supabase.co"].join("");
 const SUPABASE_KEY = "sb_publishable_dBrL58S8bGdfeRH8nEcteQ_q3flo5qr";
 const ADMIN_PASS = "homare45onocho";
 
 let supabase = null;
+const noticeEl = document.getElementById("setupNotice");
+
 try {
-  if (SUPABASE_URL && SUPABASE_KEY && window.supabase) {
-    supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  if (!SUPABASE_KEY || SUPABASE_KEY.includes("ここに")) {
+    noticeEl.textContent = "エラー：app.js の2行目に SUPABASE_KEY が入っていません。";
+    noticeEl.style.display = "block";
+  } else if (!window.supabase) {
+    noticeEl.textContent = "エラー：Supabaseのプログラム本体が読み込めていません。";
+    noticeEl.style.display = "block";
   } else {
-    document.getElementById("setupNotice").style.display = "block";
+    supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   }
 } catch (e) {
-  console.error(e);
-  document.getElementById("setupNotice").style.display = "block";
+  noticeEl.textContent = "接続エラー：" + e.message;
+  noticeEl.style.display = "block";
 }
 
 let currentTab = "blog";
@@ -23,23 +29,11 @@ let localData = JSON.parse(localStorage.getItem("onocho_data")) || {
       id: 1, type: "blog", title: "小野町航空隊の公式サイトを開設しました！", event_info: "",
       body: "チームの活動記録や機体の紹介、大会参加のお知らせを発信していく公式ブログです！下のコメント欄から応援メッセージもお待ちしています。",
       media_url: "", media_type: "", created_at: "2026-12-09"
-    },
-    {
-      id: 2, type: "notice", title: "冬季航空コンテスト参加のお知らせ", event_info: "開催日：2026年12月25日",
-      body: "小野町航空隊として冬の大会に出場します！新型機体のテストフライトも順調です。応援よろしくお願いします！",
-      media_url: "", media_type: "", created_at: "2026-12-09"
-    },
-    {
-      id: 3, type: "aircraft", title: "初号機「ミント・ファルコン」", event_info: "",
-      body: "軽量フレームを採用したチーム最初の主力機体です。安定したホバリングと滑らかな旋回性能が特徴です。隊員メニューから実際の飛行動画や写真を追加できます。",
-      media_url: "", media_type: "", created_at: "2026-12-09"
     }
   ],
-  about: "【小野町航空隊について】\n空を愛するメンバーが集まって結成されたチームです。\n機体の設計・製作からフライトテスト、各種大会への出場まで、みんなで楽しく活動しています！\n\n・活動拠点：小野町エリア\n・主な活動：機体開発、テストフライト、大会参加",
+  about: "【小野町航空隊について】\n空を愛するメンバーが集まって結成されたチームです。",
   hero_url: "",
-  comments: [
-    { id: 101, target_id: 1, author: "通りすがりのファン", text: "サイト開設おめでとうございます！機体の動画楽しみにしてます！", created_at: "2026-12-09 15:00" }
-  ]
+  comments: []
 };
 
 function saveLocal() { localStorage.setItem("onocho_data", JSON.stringify(localData)); }
@@ -86,10 +80,14 @@ async function renderTab() {
 
   if (supabase) {
     try {
-      const { data: pData } = await supabase.from("posts").select("*").order("id", { ascending: false });
+      const { data: pData, error: pErr } = await supabase.from("posts").select("*").order("id", { ascending: false });
+      if (pErr) {
+        noticeEl.textContent = "データベース通信エラー：" + pErr.message;
+        noticeEl.style.display = "block";
+      }
       const { data: cData } = await supabase.from("comments").select("*").order("id", { ascending: true });
       const { data: sData } = await supabase.from("settings").select("*");
-      if (pData && pData.length > 0) posts = pData;
+      if (pData) posts = pData;
       if (cData) comments = cData;
       if (sData) {
         const aRow = sData.find(r => r.key === "about");
@@ -97,7 +95,10 @@ async function renderTab() {
         if (aRow) aboutText = aRow.value;
         if (hRow) heroUrl = hRow.value;
       }
-    } catch (e) { console.error(e); }
+    } catch (e) {
+      noticeEl.textContent = "通信例外エラー：" + e.message;
+      noticeEl.style.display = "block";
+    }
   }
 
   const heroArea = document.getElementById("heroArea");
@@ -115,7 +116,7 @@ async function renderTab() {
   const titles = { blog: "活動ブログ", notice: "大会参加のお知らせ", aircraft: "機体紹介" };
   const filtered = posts.filter(p => p.type === currentTab);
   if (filtered.length === 0) {
-    area.innerHTML = `<h2 class="section-title">${titles[currentTab]}</h2><div class="card">まだ投稿がありません。</div>`;
+    area.innerHTML = `<h2 class="section-title">${titles[currentTab]}</h2><div class="card">まだ投稿がありません。隊員メニューから最初の記事を投稿してみよう！</div>`;
     return;
   }
 
