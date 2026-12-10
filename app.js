@@ -9,6 +9,44 @@ let editingPostId = null;
 let likedPosts = JSON.parse(localStorage.getItem("onocho_liked") || "[]");
 let cacheData = { posts: [], comments: [], about: "【小野町航空隊について】\n空を愛するメンバーが集まって結成されたチームです。", hero_url: "" };
 
+const visitorId = sessionStorage.getItem("onocho_vid") || ("v_" + Math.random().toString(36).slice(2) + Date.now());
+sessionStorage.setItem("onocho_vid", visitorId);
+
+function setupLiveCounter() {
+  const adminBtn = document.getElementById("adminBtn");
+  if (!adminBtn || document.getElementById("liveVisitorBadge")) return;
+  const wrap = document.createElement("div");
+  wrap.style.display = "flex";
+  wrap.style.alignItems = "center";
+  wrap.style.gap = "10px";
+  const badge = document.createElement("span");
+  badge.id = "liveVisitorBadge";
+  badge.style.cssText = "background:var(--mint-soft); color:var(--navy); border:1px solid var(--mint); padding:5px 11px; border-radius:4px; font-size:0.78rem; font-weight:bold; white-space:nowrap;";
+  badge.innerHTML = `<span style="color:#10b981;">●</span> 現在 1 人が閲覧中`;
+  adminBtn.parentNode.insertBefore(wrap, adminBtn);
+  wrap.appendChild(badge);
+  wrap.appendChild(adminBtn);
+}
+
+async function pingActiveVisitors() {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/ping_visitor`, {
+      method: "POST",
+      headers: { "apikey": SUPABASE_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ v_id: visitorId })
+    });
+    if (res.ok) {
+      const count = await res.json();
+      const badge = document.getElementById("liveVisitorBadge");
+      if (badge) badge.innerHTML = `<span style="color:#10b981;">●</span> 現在 ${count} 人が閲覧中`;
+    }
+  } catch (e) {}
+}
+
+setupLiveCounter();
+pingActiveVisitors();
+setInterval(pingActiveVisitors, 15000);
+
 function getHeaders(extra = {}) {
   return {
     "apikey": SUPABASE_KEY,
@@ -115,6 +153,20 @@ function switchTab(tab) {
   renderTab();
 }
 
+async function togglePinPost(id, currentPinned) {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/posts?id=eq.${id}`, {
+      method: "PATCH",
+      headers: getHeaders(),
+      body: JSON.stringify({ is_pinned: !currentPinned })
+    });
+    if (!res.ok) throw new Error("ピン留め更新失敗");
+    renderTab();
+  } catch (e) {
+    alert("エラーが発生しました: " + e.message);
+  }
+}
+
 async function likePost(id) {
   if (likedPosts.includes(id)) return;
   const btn = document.getElementById(`like-btn-${id}`);
@@ -142,13 +194,14 @@ async function likePost(id) {
     alert("通信エラーが発生しました");
   }
 }
+
 async function renderTab() {
   const area = document.getElementById("contentArea");
   area.innerHTML = `<p style="color:var(--muted);">読み込み中...</p>`;
   try {
     const headers = getHeaders();
     const [pRes, cRes, sRes] = await Promise.all([
-      fetch(`${SUPABASE_URL}/rest/v1/posts?select=*&order=id.desc`, { headers }),
+      fetch(`${SUPABASE_URL}/rest/v1/posts?select=*&order=is_pinned.desc,id.desc`, { headers }),
       fetch(`${SUPABASE_URL}/rest/v1/comments?select=*&order=id.asc`, { headers }),
       fetch(`${SUPABASE_URL}/rest/v1/settings?select=*`, { headers })
     ]);
@@ -187,16 +240,19 @@ async function renderTab() {
   let html = `<h2 class="section-title">${titles[currentTab]}</h2>` + (currentTab === "aircraft" ? `<div class="grid-2">` : "");
   filtered.forEach(item => {
     const mediaHtml = !item.media_url ? "" : (item.media_type && item.media_type.startsWith("video") ? `<video src="${item.media_url}" controls class="aircraft-media"></video>` : `<img src="${item.media_url}" alt="画像" class="aircraft-media">`);
+    const pinBadge = item.is_pinned ? `<span style="display:inline-block; background:var(--navy); color:var(--mint-bright); font-size:0.74rem; font-weight:bold; padding:1px 9px; border-radius:3px; margin-right:8px;">📌 固定記事</span>` : "";
     const badge = item.type === "notice" ? `<span class="notice-badge">大会情報</span>` : item.type === "blog" ? `<span class="blog-badge">ブログ</span>` : "";
-    const adminBtns = isAdmin ? `<div style="display:flex; gap:6px;"><button class="btn" style="padding:5px 10px; font-size:0.78rem;" onclick="startEditPost(${item.id})">編集</button><button class="btn-danger" onclick="deletePost(${item.id})">削除</button></div>` : "";
+    const pinBtnStyle = item.is_pinned ? `background:var(--accent); color:#fff; padding:5px 10px; font-size:0.78rem;` : `background:#475569; color:#fff; padding:5px 10px; font-size:0.78rem;`;
+    const adminBtns = isAdmin ? `<div style="display:flex; gap:6px;"><button class="btn" style="${pinBtnStyle}" onclick="togglePinPost(${item.id}, ${Boolean(item.is_pinned)})">${item.is_pinned ? "固定解除" : "ピン留め"}</button><button class="btn" style="padding:5px 10px; font-size:0.78rem;" onclick="startEditPost(${item.id})">編集</button><button class="btn-danger" onclick="deletePost(${item.id})">削除</button></div>` : "";
     const isLiked = likedPosts.includes(item.id);
     const likeCount = item.likes || 0;
     const likeBtnStyle = isLiked
       ? `background:var(--mint); color:var(--navy-dark); border:1px solid var(--mint); padding:6px 14px; border-radius:4px; font-weight:bold; font-size:0.85rem; cursor:default;`
       : `background:var(--mint-soft); color:var(--navy); border:1px solid var(--mint); padding:6px 14px; border-radius:4px; font-weight:bold; font-size:0.85rem; cursor:pointer;`;
     const likeBtnHtml = `<div style="margin-top:14px;"><button id="like-btn-${item.id}" style="${likeBtnStyle}" onclick="likePost(${item.id})" ${isLiked ? "disabled" : ""}>${isLiked ? "応援済み！" : "応援する"} <strong>${likeCount}</strong></button></div>`;
+    const cardBorder = item.is_pinned ? `border-left: 6px solid var(--mint);` : ``;
 
-    html += `<div class="card"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><div style="font-size:0.82rem; color:var(--muted);">${badge}${item.created_at} ${item.event_info ? "｜" + escapeHtml(item.event_info) : ""}</div>${adminBtns}</div><h3 style="font-size:1.25rem; color:var(--navy); margin-bottom:8px;">${escapeHtml(item.title)}</h3>${mediaHtml}<div style="white-space:pre-wrap; margin-top:10px;">${escapeHtml(item.body)}</div>${likeBtnHtml}${renderCommentSection(item.id, cacheData.comments)}</div>`;
+    html += `<div class="card" style="${cardBorder}"><div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;"><div style="font-size:0.82rem; color:var(--muted);">${pinBadge}${badge}${item.created_at} ${item.event_info ? "｜" + escapeHtml(item.event_info) : ""}</div>${adminBtns}</div><h3 style="font-size:1.25rem; color:var(--navy); margin-bottom:8px;">${escapeHtml(item.title)}</h3>${mediaHtml}<div style="white-space:pre-wrap; margin-top:10px;">${escapeHtml(item.body)}</div>${likeBtnHtml}${renderCommentSection(item.id, cacheData.comments)}</div>`;
   });
   area.innerHTML = html + (currentTab === "aircraft" ? `</div>` : "");
 }
@@ -207,6 +263,7 @@ function renderCommentSection(targetId, allComments) {
   const listHtml = list.length === 0 ? `<p style="font-size:0.85rem; color:var(--muted);">まだコメントはありません。最初のコメントを書いてみよう！</p>` : list.map(c => `<div class="comment-item"><span class="comment-author">${escapeHtml(c.author)}</span><span class="comment-date">${c.created_at}</span>${isAdmin ? `<button class="btn-danger" style="float:right;" onclick="deleteComment(${c.id})">削除</button>` : ""}<div class="comment-text">${escapeHtml(c.text)}</div></div>`).join("");
   return `<div class="comment-box"><div style="font-weight:bold; font-size:0.9rem; margin-bottom:8px; color:var(--navy);">コメント欄（ログイン不要）</div>${listHtml}<div style="margin-top:12px; display:flex; flex-direction:column; gap:8px;"><input type="text" id="c-author-${targetId}" placeholder="お名前（例：航空ファン）" style="padding:8px; border:1px solid var(--border); border-radius:6px;"><textarea id="c-text-${targetId}" placeholder="応援メッセージや感想を入力..." style="padding:8px; border:1px solid var(--border); border-radius:6px; min-height:60px;"></textarea><button class="btn" style="align-self:flex-start; padding:6px 14px; font-size:0.85rem;" onclick="addComment(${targetId})">コメントを送信</button></div></div>`;
 }
+
 async function submitContent() {
   const type = document.getElementById("postType").value, title = document.getElementById("inputTitle").value.trim(), eventInfo = document.getElementById("inputEventInfo").value.trim(), body = document.getElementById("inputBody").value.trim(), fileInput = document.getElementById("inputMedia"), btn = document.getElementById("submitBtn");
   if (type !== "about" && type !== "hero" && (!title || !body)) { alert("タイトルと本文を入力してください"); return; }
@@ -251,7 +308,7 @@ async function submitContent() {
     }
 
     const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
-    const insRes = await fetch(`${SUPABASE_URL}/rest/v1/posts`, { method: "POST", headers: getHeaders(), body: JSON.stringify({ type, title, event_info: eventInfo, body, media_url: mediaUrl, media_type: mediaType, created_at: today, likes: 0 }) });
+    const insRes = await fetch(`${SUPABASE_URL}/rest/v1/posts`, { method: "POST", headers: getHeaders(), body: JSON.stringify({ type, title, event_info: eventInfo, body, media_url: mediaUrl, media_type: mediaType, created_at: today, likes: 0, is_pinned: false }) });
     if (!insRes.ok) throw new Error("投稿保存失敗 (" + insRes.status + ")");
     document.getElementById("inputTitle").value = ""; document.getElementById("inputEventInfo").value = ""; document.getElementById("inputBody").value = ""; fileInput.value = "";
     alert("公開しました！"); switchTab(type);
@@ -285,3 +342,4 @@ async function deleteComment(id) {
 function escapeHtml(str) { return !str ? "" : str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
 
 renderTab();
+
