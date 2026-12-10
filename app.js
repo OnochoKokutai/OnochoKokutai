@@ -1,6 +1,5 @@
 const SUPABASE_URL = ["https://", "wvuthkbrjvrgoaxpurwe", ".supabase.co"].join("");
 const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind2dXRoa2JyanZyZ29heHB1cndlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3OTkyNjcsImV4cCI6MjExMjM3NTI2N30.y8qOzK9NZ3ZNsEU8XWjv-d18iD9B740Q7KDJs1x_6Rk";
-const ADMIN_EMAIL = ["hikorobo.aiueo", "@", "gmail.com"].join("");
 
 const noticeEl = document.getElementById("setupNotice");
 let currentTab = "blog";
@@ -57,7 +56,7 @@ function getHeaders(extra = {}) {
   };
 }
 
- async function toggleAdmin() {
+async function toggleAdmin() {
   if (!accessToken) {
     const savedEmail = localStorage.getItem("onocho_admin_email") || "";
     const email = prompt("隊員メールアドレスを入力してください", savedEmail);
@@ -94,8 +93,6 @@ function getHeaders(extra = {}) {
   }
   renderTab();
 }
-
-
 function updateFormFields() {
   const type = document.getElementById("postType").value;
   document.getElementById("titleGroup").style.display = (type === "about" || type === "hero") ? "none" : "block";
@@ -261,7 +258,6 @@ async function renderTab() {
   });
   area.innerHTML = html + (currentTab === "aircraft" ? `</div>` : "");
 }
-
 function renderCommentSection(targetId, allComments) {
   const isAdmin = Boolean(accessToken);
   const list = allComments.filter(c => c.target_id === targetId);
@@ -347,4 +343,3 @@ async function deleteComment(id) {
 function escapeHtml(str) { return !str ? "" : str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
 
 renderTab();
-
