@@ -1,9 +1,11 @@
 const SUPABASE_URL = ["https://", "wvuthkbrjvrgoaxpurwe", ".supabase.co"].join("");
 const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind2dXRoa2JyanZyZ29heHB1cndlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3OTkyNjcsImV4cCI6MjExMjM3NTI2N30.y8qOzK9NZ3ZNsEU8XWjv-d18iD9B740Q7KDJs1x_6Rk";
+const ADMIN_EMAIL = ["hikorobo.aiueo", "@", "gmail.com"].join("");
 
 const noticeEl = document.getElementById("setupNotice");
 let currentTab = "blog";
 let accessToken = "";
+let editingPostId = null;
 let cacheData = { posts: [], comments: [], about: "【小野町航空隊について】\n空を愛するメンバーが集まって結成されたチームです。", hero_url: "" };
 
 function getHeaders(extra = {}) {
@@ -18,8 +20,6 @@ function getHeaders(extra = {}) {
 
 async function toggleAdmin() {
   if (!accessToken) {
-    const email = prompt("隊員メールアドレスを入力してください", "hikorobo.aiueo@gmail.com");
-    if (!email) return;
     const password = prompt("隊員パスワードを入力してください");
     if (!password) return;
 
@@ -27,11 +27,11 @@ async function toggleAdmin() {
       const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
         method: "POST",
         headers: { "apikey": SUPABASE_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password })
+        body: JSON.stringify({ email: ADMIN_EMAIL, password })
       });
       const data = await res.json();
       if (!res.ok || !data.access_token) {
-        alert("ログイン失敗：メールアドレスまたはパスワードが違います");
+        alert("ログイン失敗：パスワードが違います");
         return;
       }
       accessToken = data.access_token;
@@ -44,6 +44,7 @@ async function toggleAdmin() {
     }
   } else {
     accessToken = "";
+    cancelEdit();
     document.getElementById("adminPanel").style.display = "none";
     document.getElementById("adminBtn").classList.remove("active");
     document.getElementById("adminBtn").textContent = "隊員メニュー";
@@ -59,8 +60,51 @@ function updateFormFields() {
   document.getElementById("dateGroup").style.display = type === "notice" ? "block" : "none";
   document.getElementById("titleLabel").textContent = type === "aircraft" ? "機体名" : "タイトル";
   document.getElementById("bodyLabel").textContent = type === "aircraft" ? "機体の説明・スペック" : "本文";
-  document.getElementById("mediaLabel").textContent = type === "hero" ? "スタート画面に載せる画像を選択（JPG/PNGなど）" : "画像または動画ファイルをアップロード（任意・MP4/JPG/PNGなど）";
-  document.getElementById("inputBody").value = type === "about" ? cacheData.about : "";
+  document.getElementById("mediaLabel").textContent = type === "hero" ? "スタート画面に載せる画像を選択（JPG/PNGなど）" : "画像または動画ファイルをアップロード（任意・編集時は空欄なら元のまま）";
+  if (!editingPostId) {
+    document.getElementById("inputBody").value = type === "about" ? cacheData.about : "";
+  }
+}
+
+function startEditPost(id) {
+  const item = cacheData.posts.find(p => p.id === id);
+  if (!item) return;
+  editingPostId = id;
+  document.getElementById("postType").value = item.type;
+  document.getElementById("postType").disabled = true;
+  updateFormFields();
+  document.getElementById("inputTitle").value = item.title || "";
+  document.getElementById("inputEventInfo").value = item.event_info || "";
+  document.getElementById("inputBody").value = item.body || "";
+  document.getElementById("inputMedia").value = "";
+  const btn = document.getElementById("submitBtn");
+  btn.textContent = "更新を保存する";
+
+  let cancelBtn = document.getElementById("cancelEditBtn");
+  if (!cancelBtn) {
+    cancelBtn = document.createElement("button");
+    cancelBtn.id = "cancelEditBtn";
+    cancelBtn.className = "btn";
+    cancelBtn.style.background = "#64748b";
+    cancelBtn.style.marginLeft = "10px";
+    cancelBtn.textContent = "編集をやめる";
+    cancelBtn.onclick = cancelEdit;
+    btn.parentNode.appendChild(cancelBtn);
+  }
+  cancelBtn.style.display = "inline-block";
+  document.getElementById("adminPanel").scrollIntoView({ behavior: "smooth" });
+}
+
+function cancelEdit() {
+  editingPostId = null;
+  document.getElementById("postType").disabled = false;
+  document.getElementById("inputTitle").value = "";
+  document.getElementById("inputEventInfo").value = "";
+  document.getElementById("inputBody").value = "";
+  document.getElementById("inputMedia").value = "";
+  document.getElementById("submitBtn").textContent = "公開する";
+  const cancelBtn = document.getElementById("cancelEditBtn");
+  if (cancelBtn) cancelBtn.style.display = "none";
 }
 
 function switchTab(tab) {
@@ -96,7 +140,7 @@ async function renderTab() {
   const heroArea = document.getElementById("heroArea");
   heroArea.innerHTML = cacheData.hero_url
     ? `<img src="${cacheData.hero_url}" alt="OnochoKokutai メイン画像" class="hero-img">`
-    : `<div class="hero-placeholder"><h1>OnochoKokutai</h1><p>小野町航空隊 公式ブログ＆機体紹介サイト</p></div>`;
+    : `<div class="hero-placeholder"><span class="hero-tag">OFFICIAL LOG // ONOCHO AIR CORPS</span><h1>OnochoKokutai</h1><p>小野町航空隊 公式ブログ＆機体紹介サイト</p></div>`;
 
   if (currentTab === "about") {
     area.innerHTML = `<h2 class="section-title">小野町航空隊について</h2><div class="card"><div style="white-space:pre-wrap; font-size:1.02rem;">${escapeHtml(cacheData.about)}</div></div>${renderCommentSection(0, cacheData.comments)}`;
@@ -115,7 +159,8 @@ async function renderTab() {
   filtered.forEach(item => {
     const mediaHtml = !item.media_url ? "" : (item.media_type && item.media_type.startsWith("video") ? `<video src="${item.media_url}" controls class="aircraft-media"></video>` : `<img src="${item.media_url}" alt="画像" class="aircraft-media">`);
     const badge = item.type === "notice" ? `<span class="notice-badge">大会情報</span>` : item.type === "blog" ? `<span class="blog-badge">ブログ</span>` : "";
-    html += `<div class="card"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><div style="font-size:0.82rem; color:var(--muted);">${badge}${item.created_at} ${item.event_info ? "｜" + escapeHtml(item.event_info) : ""}</div>${isAdmin ? `<button class="btn-danger" onclick="deletePost(${item.id})">削除</button>` : ""}</div><h3 style="font-size:1.25rem; color:var(--primary-dark); margin-bottom:8px;">${escapeHtml(item.title)}</h3>${mediaHtml}<div style="white-space:pre-wrap; margin-top:10px;">${escapeHtml(item.body)}</div>${renderCommentSection(item.id, cacheData.comments)}</div>`;
+    const adminBtns = isAdmin ? `<div style="display:flex; gap:6px;"><button class="btn" style="padding:5px 10px; font-size:0.78rem;" onclick="startEditPost(${item.id})">編集</button><button class="btn-danger" onclick="deletePost(${item.id})">削除</button></div>` : "";
+    html += `<div class="card"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><div style="font-size:0.82rem; color:var(--muted);">${badge}${item.created_at} ${item.event_info ? "｜" + escapeHtml(item.event_info) : ""}</div>${adminBtns}</div><h3 style="font-size:1.25rem; color:var(--navy); margin-bottom:8px;">${escapeHtml(item.title)}</h3>${mediaHtml}<div style="white-space:pre-wrap; margin-top:10px;">${escapeHtml(item.body)}</div>${renderCommentSection(item.id, cacheData.comments)}</div>`;
   });
   area.innerHTML = html + (currentTab === "aircraft" ? `</div>` : "");
 }
@@ -124,14 +169,14 @@ function renderCommentSection(targetId, allComments) {
   const isAdmin = Boolean(accessToken);
   const list = allComments.filter(c => c.target_id === targetId);
   const listHtml = list.length === 0 ? `<p style="font-size:0.85rem; color:var(--muted);">まだコメントはありません。最初のコメントを書いてみよう！</p>` : list.map(c => `<div class="comment-item"><span class="comment-author">${escapeHtml(c.author)}</span><span class="comment-date">${c.created_at}</span>${isAdmin ? `<button class="btn-danger" style="float:right;" onclick="deleteComment(${c.id})">削除</button>` : ""}<div class="comment-text">${escapeHtml(c.text)}</div></div>`).join("");
-  return `<div class="comment-box"><div style="font-weight:bold; font-size:0.9rem; margin-bottom:8px; color:var(--primary-dark);">コメント欄（ログイン不要）</div>${listHtml}<div style="margin-top:12px; display:flex; flex-direction:column; gap:8px;"><input type="text" id="c-author-${targetId}" placeholder="お名前（例：航空ファン）" style="padding:8px; border:1px solid var(--border); border-radius:6px;"><textarea id="c-text-${targetId}" placeholder="応援メッセージや感想を入力..." style="padding:8px; border:1px solid var(--border); border-radius:6px; min-height:60px;"></textarea><button class="btn" style="align-self:flex-start; padding:6px 14px; font-size:0.85rem;" onclick="addComment(${targetId})">コメントを送信</button></div></div>`;
+  return `<div class="comment-box"><div style="font-weight:bold; font-size:0.9rem; margin-bottom:8px; color:var(--navy);">コメント欄（ログイン不要）</div>${listHtml}<div style="margin-top:12px; display:flex; flex-direction:column; gap:8px;"><input type="text" id="c-author-${targetId}" placeholder="お名前（例：航空ファン）" style="padding:8px; border:1px solid var(--border); border-radius:6px;"><textarea id="c-text-${targetId}" placeholder="応援メッセージや感想を入力..." style="padding:8px; border:1px solid var(--border); border-radius:6px; min-height:60px;"></textarea><button class="btn" style="align-self:flex-start; padding:6px 14px; font-size:0.85rem;" onclick="addComment(${targetId})">コメントを送信</button></div></div>`;
 }
 
 async function submitContent() {
   const type = document.getElementById("postType").value, title = document.getElementById("inputTitle").value.trim(), eventInfo = document.getElementById("inputEventInfo").value.trim(), body = document.getElementById("inputBody").value.trim(), fileInput = document.getElementById("inputMedia"), btn = document.getElementById("submitBtn");
   if (type !== "about" && type !== "hero" && (!title || !body)) { alert("タイトルと本文を入力してください"); return; }
   if (type === "hero" && !fileInput.files[0]) { alert("画像ファイルを選択してください"); return; }
-  btn.disabled = true; btn.textContent = "アップロード中...";
+  btn.disabled = true; btn.textContent = "保存中...";
   try {
     if (type === "about") {
       const res = await fetch(`${SUPABASE_URL}/rest/v1/settings`, { method: "POST", headers: getHeaders({ "Prefer": "resolution=merge-duplicates" }), body: JSON.stringify({ key: "about", value: body }) });
@@ -155,13 +200,28 @@ async function submitContent() {
       if (!res.ok) throw new Error("画像更新失敗 (" + res.status + ")");
       fileInput.value = ""; alert("スタート画面のメイン画像を更新しました！"); renderTab(); return;
     }
+
+    if (editingPostId) {
+      const updatePayload = { title, event_info: eventInfo, body };
+      if (mediaUrl) {
+        updatePayload.media_url = mediaUrl;
+        updatePayload.media_type = mediaType;
+      }
+      const updRes = await fetch(`${SUPABASE_URL}/rest/v1/posts?id=eq.${editingPostId}`, { method: "PATCH", headers: getHeaders(), body: JSON.stringify(updatePayload) });
+      if (!updRes.ok) throw new Error("記事更新失敗 (" + updRes.status + ")");
+      cancelEdit();
+      alert("記事を更新しました！");
+      renderTab();
+      return;
+    }
+
     const today = new Date().toISOString().slice(0, 10);
     const insRes = await fetch(`${SUPABASE_URL}/rest/v1/posts`, { method: "POST", headers: getHeaders(), body: JSON.stringify({ type, title, event_info: eventInfo, body, media_url: mediaUrl, media_type: mediaType, created_at: today }) });
     if (!insRes.ok) throw new Error("投稿保存失敗 (" + insRes.status + ")");
     document.getElementById("inputTitle").value = ""; document.getElementById("inputEventInfo").value = ""; document.getElementById("inputBody").value = ""; fileInput.value = "";
     alert("公開しました！"); switchTab(type);
   } catch (err) { alert("エラーが発生しました: " + err.message); }
-  finally { btn.disabled = false; btn.textContent = "公開する"; }
+  finally { btn.disabled = false; btn.textContent = editingPostId ? "更新を保存する" : "公開する"; }
 }
 
 async function addComment(targetId) {
