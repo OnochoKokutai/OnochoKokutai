@@ -6,6 +6,7 @@ const noticeEl = document.getElementById("setupNotice");
 let currentTab = "blog";
 let accessToken = "";
 let editingPostId = null;
+let likedPosts = JSON.parse(localStorage.getItem("onocho_liked") || "[]");
 let cacheData = { posts: [], comments: [], about: "【小野町航空隊について】\n空を愛するメンバーが集まって結成されたチームです。", hero_url: "" };
 
 function getHeaders(extra = {}) {
@@ -113,6 +114,34 @@ function switchTab(tab) {
   document.getElementById("tab-" + tab).classList.add("active");
   renderTab();
 }
+
+async function likePost(id) {
+  if (likedPosts.includes(id)) return;
+  const btn = document.getElementById(`like-btn-${id}`);
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/increment_like`, {
+      method: "POST",
+      headers: getHeaders(),
+      body: JSON.stringify({ row_id: id })
+    });
+    if (!res.ok) throw new Error("応援送信エラー");
+    const newCount = await res.json();
+    likedPosts.push(id);
+    localStorage.setItem("onocho_liked", JSON.stringify(likedPosts));
+    const item = cacheData.posts.find(p => p.id === id);
+    if (item) item.likes = newCount;
+    if (btn) {
+      btn.style.background = "var(--mint)";
+      btn.style.color = "var(--navy-dark)";
+      btn.style.borderColor = "var(--mint)";
+      btn.innerHTML = `応援済み！ <strong>${newCount}</strong>`;
+    }
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    alert("通信エラーが発生しました");
+  }
+}
 async function renderTab() {
   const area = document.getElementById("contentArea");
   area.innerHTML = `<p style="color:var(--muted);">読み込み中...</p>`;
@@ -160,7 +189,14 @@ async function renderTab() {
     const mediaHtml = !item.media_url ? "" : (item.media_type && item.media_type.startsWith("video") ? `<video src="${item.media_url}" controls class="aircraft-media"></video>` : `<img src="${item.media_url}" alt="画像" class="aircraft-media">`);
     const badge = item.type === "notice" ? `<span class="notice-badge">大会情報</span>` : item.type === "blog" ? `<span class="blog-badge">ブログ</span>` : "";
     const adminBtns = isAdmin ? `<div style="display:flex; gap:6px;"><button class="btn" style="padding:5px 10px; font-size:0.78rem;" onclick="startEditPost(${item.id})">編集</button><button class="btn-danger" onclick="deletePost(${item.id})">削除</button></div>` : "";
-    html += `<div class="card"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><div style="font-size:0.82rem; color:var(--muted);">${badge}${item.created_at} ${item.event_info ? "｜" + escapeHtml(item.event_info) : ""}</div>${adminBtns}</div><h3 style="font-size:1.25rem; color:var(--navy); margin-bottom:8px;">${escapeHtml(item.title)}</h3>${mediaHtml}<div style="white-space:pre-wrap; margin-top:10px;">${escapeHtml(item.body)}</div>${renderCommentSection(item.id, cacheData.comments)}</div>`;
+    const isLiked = likedPosts.includes(item.id);
+    const likeCount = item.likes || 0;
+    const likeBtnStyle = isLiked
+      ? `background:var(--mint); color:var(--navy-dark); border:1px solid var(--mint); padding:6px 14px; border-radius:4px; font-weight:bold; font-size:0.85rem; cursor:default;`
+      : `background:var(--mint-soft); color:var(--navy); border:1px solid var(--mint); padding:6px 14px; border-radius:4px; font-weight:bold; font-size:0.85rem; cursor:pointer;`;
+    const likeBtnHtml = `<div style="margin-top:14px;"><button id="like-btn-${item.id}" style="${likeBtnStyle}" onclick="likePost(${item.id})" ${isLiked ? "disabled" : ""}>${isLiked ? "応援済み！" : "応援する"} <strong>${likeCount}</strong></button></div>`;
+
+    html += `<div class="card"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;"><div style="font-size:0.82rem; color:var(--muted);">${badge}${item.created_at} ${item.event_info ? "｜" + escapeHtml(item.event_info) : ""}</div>${adminBtns}</div><h3 style="font-size:1.25rem; color:var(--navy); margin-bottom:8px;">${escapeHtml(item.title)}</h3>${mediaHtml}<div style="white-space:pre-wrap; margin-top:10px;">${escapeHtml(item.body)}</div>${likeBtnHtml}${renderCommentSection(item.id, cacheData.comments)}</div>`;
   });
   area.innerHTML = html + (currentTab === "aircraft" ? `</div>` : "");
 }
@@ -171,7 +207,6 @@ function renderCommentSection(targetId, allComments) {
   const listHtml = list.length === 0 ? `<p style="font-size:0.85rem; color:var(--muted);">まだコメントはありません。最初のコメントを書いてみよう！</p>` : list.map(c => `<div class="comment-item"><span class="comment-author">${escapeHtml(c.author)}</span><span class="comment-date">${c.created_at}</span>${isAdmin ? `<button class="btn-danger" style="float:right;" onclick="deleteComment(${c.id})">削除</button>` : ""}<div class="comment-text">${escapeHtml(c.text)}</div></div>`).join("");
   return `<div class="comment-box"><div style="font-weight:bold; font-size:0.9rem; margin-bottom:8px; color:var(--navy);">コメント欄（ログイン不要）</div>${listHtml}<div style="margin-top:12px; display:flex; flex-direction:column; gap:8px;"><input type="text" id="c-author-${targetId}" placeholder="お名前（例：航空ファン）" style="padding:8px; border:1px solid var(--border); border-radius:6px;"><textarea id="c-text-${targetId}" placeholder="応援メッセージや感想を入力..." style="padding:8px; border:1px solid var(--border); border-radius:6px; min-height:60px;"></textarea><button class="btn" style="align-self:flex-start; padding:6px 14px; font-size:0.85rem;" onclick="addComment(${targetId})">コメントを送信</button></div></div>`;
 }
-
 async function submitContent() {
   const type = document.getElementById("postType").value, title = document.getElementById("inputTitle").value.trim(), eventInfo = document.getElementById("inputEventInfo").value.trim(), body = document.getElementById("inputBody").value.trim(), fileInput = document.getElementById("inputMedia"), btn = document.getElementById("submitBtn");
   if (type !== "about" && type !== "hero" && (!title || !body)) { alert("タイトルと本文を入力してください"); return; }
@@ -216,7 +251,7 @@ async function submitContent() {
     }
 
     const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
-    const insRes = await fetch(`${SUPABASE_URL}/rest/v1/posts`, { method: "POST", headers: getHeaders(), body: JSON.stringify({ type, title, event_info: eventInfo, body, media_url: mediaUrl, media_type: mediaType, created_at: today }) });
+    const insRes = await fetch(`${SUPABASE_URL}/rest/v1/posts`, { method: "POST", headers: getHeaders(), body: JSON.stringify({ type, title, event_info: eventInfo, body, media_url: mediaUrl, media_type: mediaType, created_at: today, likes: 0 }) });
     if (!insRes.ok) throw new Error("投稿保存失敗 (" + insRes.status + ")");
     document.getElementById("inputTitle").value = ""; document.getElementById("inputEventInfo").value = ""; document.getElementById("inputBody").value = ""; fileInput.value = "";
     alert("公開しました！"); switchTab(type);
@@ -227,7 +262,7 @@ async function submitContent() {
 async function addComment(targetId) {
   const author = document.getElementById(`c-author-${targetId}`).value.trim() || "匿名隊員", text = document.getElementById(`c-text-${targetId}`).value.trim();
   if (!text) { alert("コメントを入力してください"); return; }
-  const now = new Date().toLocaleString("ja-JP", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const now = new Date().toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
   const res = await fetch(`${SUPABASE_URL}/rest/v1/comments`, { method: "POST", headers: getHeaders(), body: JSON.stringify({ target_id: targetId, author, text, created_at: now }) });
   if (!res.ok) { alert("コメント送信に失敗しました"); return; }
   renderTab();
