@@ -57,9 +57,7 @@ function getHeaders(extra = {}) {
   };
 }
 
-async function toggleAdmin() {
-  if (!accessToken) {
-   async function toggleAdmin() {
+ async function toggleAdmin() {
   if (!accessToken) {
     const savedEmail = localStorage.getItem("onocho_admin_email") || "";
     const email = prompt("隊員メールアドレスを入力してください", savedEmail);
@@ -97,8 +95,6 @@ async function toggleAdmin() {
   renderTab();
 }
 
-  renderTab();
-}
 
 function updateFormFields() {
   const type = document.getElementById("postType").value;
