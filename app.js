@@ -59,6 +59,11 @@ function getHeaders(extra = {}) {
 
 async function toggleAdmin() {
   if (!accessToken) {
+   async function toggleAdmin() {
+  if (!accessToken) {
+    const savedEmail = localStorage.getItem("onocho_admin_email") || "";
+    const email = prompt("隊員メールアドレスを入力してください", savedEmail);
+    if (!email) return;
     const password = prompt("隊員パスワードを入力してください");
     if (!password) return;
 
@@ -66,13 +71,14 @@ async function toggleAdmin() {
       const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
         method: "POST",
         headers: { "apikey": SUPABASE_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ email: ADMIN_EMAIL, password })
+        body: JSON.stringify({ email: email.trim(), password })
       });
       const data = await res.json();
       if (!res.ok || !data.access_token) {
-        alert("ログイン失敗：パスワードが違います");
+        alert("ログイン失敗：メールアドレスまたはパスワードが違います");
         return;
       }
+      localStorage.setItem("onocho_admin_email", email.trim());
       accessToken = data.access_token;
       document.getElementById("adminPanel").style.display = "block";
       document.getElementById("adminBtn").classList.add("active");
@@ -88,6 +94,9 @@ async function toggleAdmin() {
     document.getElementById("adminBtn").classList.remove("active");
     document.getElementById("adminBtn").textContent = "隊員メニュー";
   }
+  renderTab();
+}
+
   renderTab();
 }
 
